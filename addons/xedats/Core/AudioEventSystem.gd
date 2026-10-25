@@ -263,6 +263,7 @@ func trigger_event(event_name: String,
 		return null
 
 	player.audio_category = event.audio_category
+	player.route_to_audio_category(event.audio_category)
 
 	var final_volume: float = volume_override if volume_override >= 0 else event.default_volume
 	final_volume *= event.audio_container.get_random_volume()

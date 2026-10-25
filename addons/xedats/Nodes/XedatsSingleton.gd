@@ -72,6 +72,10 @@ extends Node
 ##
 ## See Xedats.md for comprehensive usage documentation and examples.
 
+## Emitted when a playback request is refused because [member max_simultaneous_sounds]
+## is reached and no evictable (non-looping) active player exists.
+signal playback_rejected(reason: String)
+
 #region Static Helper
 
 ## Static singleton instance reference for the standalone runtime.
@@ -218,6 +222,10 @@ var _category_volumes: Dictionary = {
 	"Ambient": 1.0
 }
 
+## @var _muted_categories
+## Mute flags per category, applied to the category bus (category:String -> true).
+var _muted_categories: Dictionary = {}
+
 ## @var _audio_event_system
 ## Reference to the AudioEventSystem subsystem for named audio triggers.
 var _audio_event_system: AudioEventSystem
@@ -242,10 +250,14 @@ var _performance_stats: Dictionary = {
 	"effect_processing_time": 0.0
 }
 
+## @var _perf_sample_accum
+## Accumulated seconds since the last performance sample.
+var _perf_sample_accum: float = 0.0
+
 ## @var MAX_PERF_HISTORY
 ## Maximum number of performance samples to store for historical analysis.
-## At 60fps, this stores approximately 5 seconds of performance data.
-const MAX_PERF_HISTORY: int = 300 # Store ~5 seconds at 60fps
+## Samples are taken every [member performance_sample_interval] (default 0.25 s).
+const MAX_PERF_HISTORY: int = 300 # ~75 s at the default 4 Hz sample rate
 
 # Configuration
 
@@ -276,6 +288,12 @@ const MAX_PERF_HISTORY: int = 300 # Store ~5 seconds at 60fps
 ## @description Performance data can be accessed via get_performance_metrics().
 ## @default true
 @export var enable_performance_monitoring: bool = true
+
+## @export var performance_sample_interval
+## @brief Seconds between performance samples (sampling is not per-frame).
+## @description Avoids a Dictionary allocation on every `_process` tick.
+## @default 0.25
+@export var performance_sample_interval: float = 0.25
 
 ## @export var max_simultaneous_sounds
 ## @brief Maximum number of simultaneous audio players allowed.
@@ -363,6 +381,9 @@ func _initialize_audio_system_2d() -> void:
 ## Returns a pre-allocated audio player from the pool for efficient playback.
 ## @return XedatsPlayer3D: A ready-to-use audio player instance.
 func get_player_from_pool() -> XedatsPlayer3D:
+	if not _ensure_capacity_3d():
+		return null
+
 	var player: XedatsPlayer3D
 	
 	if _player_pool.is_empty():
@@ -376,7 +397,11 @@ func get_player_from_pool() -> XedatsPlayer3D:
 	
 	player._set_pool_info(true, _active_players.size())
 	_active_players.append(player)
-	
+
+	# Lazy spatial setup: create the per-player effect bus on claim, not at boot.
+	if player.enable_spatial_audio:
+		player._setup_spatial_audio()
+
 	return player
 
 ## Returns an audio player to the pool after it finishes playing.
@@ -415,6 +440,8 @@ func _create_player() -> XedatsPlayer3D:
 func get_player_2d_from_pool() -> Node:
 	if not ClassDB.class_exists(&"XedatsPlayer2D"):
 		return null
+	if not _ensure_capacity_2d():
+		return null
 
 	var player: Node
 
@@ -451,6 +478,60 @@ func return_player_2d_to_pool(player: Node) -> void:
 		player.queue_free()
 		if enable_debug_logging:
 			print("Xedats: Destroyed 2D player (pool full)")
+
+## Ensures there is room for another 3D player. At the cap, recycles the oldest
+## non-looping active player; returns false (and emits [signal playback_rejected])
+## when every active player is a looping sound.
+func _ensure_capacity_3d() -> bool:
+	if max_simultaneous_sounds <= 0 or _active_players.size() < max_simultaneous_sounds:
+		return true
+	for i: int in range(_active_players.size()):
+		var candidate: XedatsPlayer3D = _active_players[i]
+		if not is_instance_valid(candidate):
+			_active_players.remove_at(i)
+			return true
+		if not candidate.playing:
+			return_player_to_pool(candidate)
+			return true
+		if not _is_stream_looping(candidate.stream):
+			return_player_to_pool(candidate)
+			return true
+	playback_rejected.emit("max_simultaneous_sounds reached (3D)")
+	return false
+
+
+## 2D twin of [method _ensure_capacity_3d].
+func _ensure_capacity_2d() -> bool:
+	if max_simultaneous_sounds <= 0 or _active_players_2d.size() < max_simultaneous_sounds:
+		return true
+	for i: int in range(_active_players_2d.size()):
+		var candidate: Node = _active_players_2d[i] as Node
+		if not is_instance_valid(candidate):
+			_active_players_2d.remove_at(i)
+			return true
+		if not bool(candidate.get("playing")):
+			return_player_2d_to_pool(candidate)
+			return true
+		if not _is_stream_looping(candidate.get("stream") as AudioStream):
+			return_player_2d_to_pool(candidate)
+			return true
+	playback_rejected.emit("max_simultaneous_sounds reached (2D)")
+	return false
+
+
+## Returns true for the common looping stream types; unknown types are treated as
+## non-looping (evictable).
+func _is_stream_looping(p_stream: AudioStream) -> bool:
+	if p_stream == null:
+		return false
+	if p_stream is AudioStreamWAV:
+		return (p_stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
+	if p_stream is AudioStreamMP3:
+		return (p_stream as AudioStreamMP3).loop
+	if p_stream is AudioStreamOggVorbis:
+		return (p_stream as AudioStreamOggVorbis).loop
+	return false
+
 
 ## Creates a new pooled 2D player node and adds it under the singleton.
 ## @return Node Newly created 2D player node.
@@ -826,8 +907,9 @@ func apply_effect_chain_to_bus(bus_name: String, effect_chain: EffectChain, clea
 	return effect_chain.apply_to_bus(bus_name, self )
 
 # Volume control
-## Sets the master volume for a named audio category and immediately propagates the change
-## to all active [XedatsPlayer3D] instances assigned to that category.
+## Sets the volume for a named audio category and applies it to that category's
+## bus. Player [member AudioStreamPlayer3D.volume_db] is left untouched so callers
+## can scale an individual sound (distance, impact, …) without fighting the mixer.
 ## Volume is clamped to [code][0.0, 1.0][/code] before storing.
 ## Built-in categories are [code]"Master"[/code], [code]"SFX"[/code], [code]"Music"[/code],
 ## [code]"VoiceLines"[/code], and [code]"Ambient"[/code].
@@ -836,7 +918,7 @@ func apply_effect_chain_to_bus(bus_name: String, effect_chain: EffectChain, clea
 ## @param volume Linear volume scalar in the range [code][0.0, 1.0][/code] (0 = silent, 1 = full).
 func set_category_volume(category: String, volume: float) -> void:
 	_category_volumes[category] = clamp(volume, 0.0, 1.0)
-	_update_category_volumes()
+	_apply_category_volume(category)
 
 ## Gets current volume for a category.
 ## @param category Category name.
@@ -844,17 +926,51 @@ func set_category_volume(category: String, volume: float) -> void:
 func get_category_volume(category: String) -> float:
 	return _category_volumes.get(category, 1.0)
 
-## Applies current category volume values to all active players.
+## Applies every stored category volume to its bus.
 func _update_category_volumes() -> void:
-	for player in _active_players:
-		if player.audio_category in _category_volumes:
-			var base_volume: float = get_category_volume(player.audio_category)
-			player.volume_db = linear_to_db(base_volume)
+	for category: String in _category_volumes.keys():
+		_apply_category_volume(category)
 
-	for player_2d in _active_players_2d:
-		if is_instance_valid(player_2d) and player_2d.audio_category in _category_volumes:
-			var base_volume: float = get_category_volume(player_2d.audio_category)
-			player_2d.volume_db = linear_to_db(base_volume)
+## Applies one category's volume to its bus (creating the bus if it is missing).
+func _apply_category_volume(category: String) -> void:
+	var bus_index: int = AudioServer.get_bus_index(category)
+	if bus_index < 0 and category != "Master":
+		bus_index = create_audio_bus(category, "Master")
+	if bus_index >= 0:
+		AudioServer.set_bus_volume_db(bus_index, linear_to_db(get_category_volume(category)))
+
+## Sets a category's mute flag and applies it to the category bus.
+func set_category_muted(category: String, muted: bool) -> void:
+	if muted:
+		_muted_categories[category] = true
+	else:
+		_muted_categories.erase(category)
+	_apply_category_mute(category)
+
+## Returns true if [param category] is muted.
+func is_category_muted(category: String) -> bool:
+	return bool(_muted_categories.get(category, false))
+
+## Applies one category's mute flag to its bus.
+func _apply_category_mute(category: String) -> void:
+	var bus_index: int = AudioServer.get_bus_index(category)
+	if bus_index >= 0:
+		AudioServer.set_bus_mute(bus_index, is_category_muted(category))
+
+## Applies a full mute map (state load/import/reset).
+func apply_mute_state(master_muted: bool, muted_categories: Array) -> void:
+	_muted_categories.clear()
+	for category_variant: Variant in muted_categories:
+		_muted_categories[String(category_variant)] = true
+	if master_muted:
+		_muted_categories["Master"] = true
+	var categories: Array = _category_volumes.keys()
+	if not categories.has("Master"):
+		categories.append("Master")
+	for category_variant: Variant in categories:
+		_apply_category_mute(String(category_variant))
+	for category_variant: Variant in _muted_categories.keys():
+		_apply_category_mute(String(category_variant))
 
 
 ## Swaps an active player's bus directly, with safe fallback to [code]Master[/code].
@@ -885,6 +1001,11 @@ func route_player_to_category(
 	if normalized_category.is_empty():
 		normalized_category = "SFX"
 	player.audio_category = normalized_category
+	# 3D players keep their per-player effect bus; its send follows the category.
+	if player is XedatsPlayer3D:
+		return (player as XedatsPlayer3D)._route_to_effect_bus(
+			normalized_category, use_effect_bus, requested_bus
+		)
 	var resolved_bus_name: String = resolve_bus_name(normalized_category, use_effect_bus, requested_bus)
 	player.bus = resolved_bus_name
 	return resolved_bus_name
@@ -903,8 +1024,7 @@ func play_audio_at_position(stream: AudioStream, position: Vector3, volume: floa
 	var player: XedatsPlayer3D = create_player_3d(position)
 	player.stream = stream
 	player.volume_db = linear_to_db(volume)
-	player.audio_category = category
-	player.bus = resolve_bus_name(category)
+	player.route_to_audio_category(category)
 	player.play()
 	return player
 
@@ -919,8 +1039,7 @@ func play_audio_at_position(stream: AudioStream, position: Vector3, volume: floa
 ## @return The [XedatsPlayer3D] used for playback; returned to the pool once playback ends.
 func play_audio_container_at_position(container: AudioArrayContainer, position: Vector3, category: String = "SFX") -> XedatsPlayer3D:
 	var player: XedatsPlayer3D = create_player_3d(position)
-	player.audio_category = category
-	player.bus = resolve_bus_name(category)
+	player.route_to_audio_category(category)
 	player.play_random_from_container(container)
 	return player
 
@@ -936,8 +1055,7 @@ func play_audio_at_position_2d(stream: AudioStream, position: Vector2, volume: f
 		return null
 	player.stream = stream
 	player.volume_db = linear_to_db(volume)
-	player.audio_category = category
-	player.bus = resolve_bus_name(category)
+	player.route_to_audio_category(category)
 	player.play()
 	return player
 
@@ -950,8 +1068,7 @@ func play_audio_container_at_position_2d(container: AudioArrayContainer, positio
 	var player: Node = create_player_2d(position)
 	if player == null:
 		return null
-	player.audio_category = category
-	player.bus = resolve_bus_name(category)
+	player.route_to_audio_category(category)
 	player.play_random_from_container(container)
 	return player
 
@@ -1067,8 +1184,14 @@ func _ensure_builtin_base_buses() -> void:
 
 # ============ PERFORMANCE MONITORING ============
 
-## Called every frame. Drives performance monitoring when enabled.
-func _process(_delta: float) -> void:
+## Called every frame. Drives interval-gated performance monitoring when enabled.
+func _process(delta: float) -> void:
+	if not enable_performance_monitoring:
+		return
+	_perf_sample_accum += delta
+	if performance_sample_interval > 0.0 and _perf_sample_accum < performance_sample_interval:
+		return
+	_perf_sample_accum = 0.0
 	_update_performance_stats()
 
 ## Updates rolling performance history and peak counters.

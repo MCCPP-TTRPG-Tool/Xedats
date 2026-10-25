@@ -39,6 +39,14 @@ signal occlusion_changed(is_occluded: bool)
 func _ready() -> void:
 	finished.connect(_on_audio_finished)
 
+## Routes to the current category bus before playback (2D plays directly on its
+## category bus; there is no per-player effect bus).
+func play(from_position: float = 0.0) -> void:
+	var xedats: XedatsSingleton = XedatsSingleton.instance()
+	if xedats != null:
+		xedats.route_player_to_category(self, audio_category, false)
+	super.play(from_position)
+
 func _on_audio_finished() -> void:
 	audio_finished_custom.emit(self)
 
@@ -120,6 +128,10 @@ func fade_in(duration: float = 1.0, target_volume: float = 1.0) -> void:
 func _set_pool_info(is_from_pool: bool, pool_id: int) -> void:
 	_is_from_pool = is_from_pool
 	_pool_id = pool_id
+	# Stagger occlusion checks so claimed players do not all raycast together.
+	if occlusion_check_interval > 0.0:
+		var offset: float = fposmod(float(get_instance_id() % 997) * 0.001, occlusion_check_interval)
+		_occlusion_check_timer = minf(occlusion_check_interval, 0.01 + offset)
 
 func _reset_for_pool() -> void:
 	stop()
@@ -139,6 +151,8 @@ func set_occluded(occluded: bool) -> void:
 
 func _process(delta: float) -> void:
 	if not enable_occlusion:
+		return
+	if not playing:
 		return
 	
 	_occlusion_check_timer -= delta

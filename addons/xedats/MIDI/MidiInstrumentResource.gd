@@ -12,7 +12,7 @@ extends Resource
 ## velocity range match the incoming note wins. Arrange zones from most
 ## specific to most general for correct priority.
 
-class InstrumentZone:
+class InstrumentZone extends Resource:
 	var note_min: int = 0
 	var note_max: int = 127
 	var vel_min: int = 0

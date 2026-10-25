@@ -121,12 +121,21 @@ signal state_reset
 
 ## Initializes state manager and attempts automatic state load.
 func _ready() -> void:
-	# Create config directory if it doesn't exist
-	if not DirAccess.dir_exists_absolute("user://AudioConfig"):
-		DirAccess.make_dir_absolute(CONFIG_DIR)
-	
-	# Auto-load on ready
+	# Do not create user://AudioConfig at boot (no unsanctioned I/O). The
+	# directory is created lazily on the first save; load no-ops when absent.
 	load_audio_state()
+
+## Applies persisted volumes + mute to the live singleton.
+func _apply_state_to_singleton() -> void:
+	var xedats: XedatsSingleton = XedatsSingleton.peek_instance()
+	if xedats == null:
+		return
+	var volumes: Dictionary = _audio_state.get("category_volumes", {})
+	for category_variant: Variant in volumes.keys():
+		xedats.set_category_volume(String(category_variant), float(volumes[category_variant]))
+	xedats.set_category_volume("Master", float(_audio_state.get("master_volume", 1.0)))
+	var muted: Array = _audio_state.get("muted_categories", [])
+	xedats.apply_mute_state(bool(_audio_state.get("master_muted", false)), muted)
 
 ## Saves current audio state to disk.
 ## @return bool True when save succeeds.
@@ -139,12 +148,24 @@ func save_audio_state() -> bool:
 		var all_volumes: Dictionary = xedats.get_all_category_volumes()
 		for category in all_volumes.keys():
 			_audio_state["category_volumes"][category] = all_volumes[category]
+
+		_audio_state["master_muted"] = xedats.is_category_muted("Master")
+		var muted: Array = []
+		for category_variant: Variant in all_volumes.keys():
+			var category: String = String(category_variant)
+			if category != "Master" and xedats.is_category_muted(category):
+				muted.append(category)
+		_audio_state["muted_categories"] = muted
 	
 	_audio_state["timestamp"] = Time.get_ticks_msec()
 	
 	# Convert to JSON
 	var json_string: String = JSON.stringify(_audio_state)
 	
+	# Ensure the config directory exists (created lazily on first save).
+	if not DirAccess.dir_exists_absolute("user://AudioConfig"):
+		DirAccess.make_dir_absolute(CONFIG_DIR)
+
 	# Write to file
 	var file: FileAccess = FileAccess.open(CONFIG_FILE, FileAccess.WRITE)
 	if file == null:
@@ -209,11 +230,8 @@ func load_audio_state() -> bool:
 		_reset_state()
 		return false
 	
-	# Apply loaded state to XedatsSingleton
-	if XedatsSingleton.instance():
-		for category in _audio_state["category_volumes"].keys():
-			var volume: float = _audio_state["category_volumes"][category]
-			XedatsSingleton.instance().set_category_volume(category, volume)
+	# Apply loaded state to XedatsSingleton.
+	_apply_state_to_singleton()
 	
 	state_loaded.emit()
 	var _xedats_ref: XedatsSingleton = XedatsSingleton.peek_instance()
@@ -225,6 +243,7 @@ func load_audio_state() -> bool:
 ## Resets runtime state to defaults and emits state_reset.
 func reset_audio_state() -> void:
 	_reset_state()
+	_apply_state_to_singleton()
 	state_reset.emit()
 
 ## Internal helper that applies default state dictionary values.
@@ -278,6 +297,9 @@ func get_state_category_volume(category: String) -> float:
 ## @param muted True to mute master.
 func set_master_muted(muted: bool) -> void:
 	_audio_state["master_muted"] = muted
+	var xedats: XedatsSingleton = XedatsSingleton.peek_instance()
+	if xedats:
+		xedats.set_category_muted("Master", muted)
 
 ## Gets master mute state.
 ## @return bool True when master is muted.
@@ -289,11 +311,17 @@ func is_master_muted() -> bool:
 func mute_category(category: String) -> void:
 	if not _audio_state["muted_categories"].has(category):
 		_audio_state["muted_categories"].append(category)
+	var xedats: XedatsSingleton = XedatsSingleton.peek_instance()
+	if xedats:
+		xedats.set_category_muted(category, true)
 
 ## Removes category from muted list.
 ## @param category Category key.
 func unmute_category(category: String) -> void:
 	_audio_state["muted_categories"].erase(category)
+	var xedats: XedatsSingleton = XedatsSingleton.peek_instance()
+	if xedats:
+		xedats.set_category_muted(category, false)
 
 ## Checks if category is marked muted.
 ## @param category Category key.
@@ -330,10 +358,7 @@ func import_state_from_json(json_string: String) -> bool:
 	_audio_state = imported_state
 	
 	# Apply to XedatsSingleton
-	if XedatsSingleton.instance():
-		for category in _audio_state["category_volumes"].keys():
-			var volume: float = _audio_state["category_volumes"][category]
-			XedatsSingleton.instance().set_category_volume(category, volume)
+	_apply_state_to_singleton()
 	
 	return true
 

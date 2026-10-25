@@ -136,6 +136,14 @@ var _effect_bus_name: String = ""
 ## Smoothed occlusion filter strength (0.0 = open, 1.0 = fully occluded).
 var _occlusion_filter_value: float = 0.0
 
+## @var _lowpass_filter
+## Cached lowpass effect for this player's effect bus (created once, not per frame).
+var _lowpass_filter: AudioEffectLowPassFilter = null
+
+## @var _lowpass_effect_index
+## Index of [_lowpass_filter] on the effect bus (-1 until added).
+var _lowpass_effect_index: int = -1
+
 ## @signal audio_finished_custom(player)
 ## Emitted when playback finishes, providing this player instance.
 signal audio_finished_custom(player: XedatsPlayer3D)
@@ -148,19 +156,39 @@ signal occlusion_changed(is_occluded: bool)
 func _ready() -> void:
 	# Connect to finished signal and emit custom signal
 	finished.connect(_on_audio_finished)
-	
-	# Setup spatial audio if enabled
+
+	# Spatial setup is lazy (on claim/play) so idle pooled players create no buses.
+	_previous_position = global_position
+
+## Ensures the per-player effect bus exists and follows the current category
+## before playback begins.
+func play(from_position: float = 0.0) -> void:
 	if enable_spatial_audio:
 		_setup_spatial_audio()
-	
-	_previous_position = global_position
+		_route_to_effect_bus(audio_category)
+	super.play(from_position)
+
+## Releases the per-player effect bus when the player is actually freed.
+func _exit_tree() -> void:
+	if _effect_bus_name.is_empty():
+		return
+	var xedats: XedatsSingleton = XedatsSingleton.peek_instance()
+	if xedats:
+		xedats.clear_bus_effects(_effect_bus_name)
+		xedats.remove_audio_bus(_effect_bus_name)
+	_effect_bus_name = ""
+	_lowpass_effect_index = -1
 
 ## Updates per-frame spatial processing (doppler, occlusion, distance filtering).
 ## @param delta Time elapsed since previous frame in seconds.
 func _process(delta: float) -> void:
 	if not enable_spatial_audio:
 		return
-	
+
+	# Idle pooled players need no doppler/occlusion/filter work.
+	if not playing:
+		return
+
 	# Update doppler effect
 	if enable_doppler:
 		_update_doppler(delta)
@@ -285,6 +313,11 @@ func fade_in(duration: float = 1.0, target_volume: float = 1.0) -> void:
 func _set_pool_info(is_from_pool: bool, pool_id: int) -> void:
 	_is_from_pool = is_from_pool
 	_pool_id = pool_id
+	# Stagger occlusion checks so a burst of claimed players does not all raycast
+	# on the same frame.
+	if occlusion_check_interval > 0.0:
+		var offset: float = fposmod(float(get_instance_id() % 997) * 0.001, occlusion_check_interval)
+		_occlusion_check_timer = minf(occlusion_check_interval, 0.01 + offset)
 
 ## Resets this player state before returning it to pool.
 func _reset_for_pool() -> void:
@@ -296,18 +329,18 @@ func _reset_for_pool() -> void:
 	_is_occluded = false
 	_occlusion_filter_value = 0.0
 
-	if not _effect_bus_name.is_empty():
-		var xedats: XedatsSingleton = XedatsSingleton.instance()
-		if xedats:
-			xedats.clear_bus_effects(_effect_bus_name)
-			xedats.remove_audio_bus(_effect_bus_name)
-		bus = "Master"
-		_effect_bus_name = ""
+	# Keep the per-player bus for reuse; removing it here killed distance
+	# filtering silently after the first pool return. Just reset the filter.
+	if _lowpass_filter != null:
+		_lowpass_filter.cutoff_hz = 20000.0
+	_set_lowpass_enabled(false)
 
 # ============ SPATIAL AUDIO METHODS ============
 
 ## Initializes spatial-audio-related runtime state and integration hooks.
 func _setup_spatial_audio() -> void:
+	if not _effect_bus_name.is_empty():
+		return
 	var xedats: XedatsSingleton = XedatsSingleton.instance()
 	if not xedats:
 		return
@@ -315,6 +348,32 @@ func _setup_spatial_audio() -> void:
 	_effect_bus_name = "PlayerFX_%s" % name
 	xedats.create_audio_bus(_effect_bus_name, audio_category)
 	bus = _effect_bus_name
+
+## Keeps this player on its per-player effect bus and points that bus's send at
+## [param category]'s bus, so category volume/mute and the lowpass both apply.
+func _route_to_effect_bus(category: String, use_effect_bus: bool = false, requested_bus: String = "") -> String:
+	audio_category = category
+	if _effect_bus_name.is_empty():
+		_setup_spatial_audio()
+	if _effect_bus_name.is_empty():
+		return ""
+	var xedats: XedatsSingleton = XedatsSingleton.instance()
+	if xedats == null:
+		return ""
+	var send_bus: String = xedats.resolve_bus_name(category, use_effect_bus, requested_bus)
+	var fx_index: int = AudioServer.get_bus_index(_effect_bus_name)
+	if fx_index >= 0 and not send_bus.is_empty():
+		AudioServer.set_bus_send(fx_index, send_bus)
+	bus = _effect_bus_name
+	return _effect_bus_name
+
+## Enables/disables the cached lowpass on the per-player effect bus.
+func _set_lowpass_enabled(enabled: bool) -> void:
+	if _lowpass_effect_index < 0 or _effect_bus_name.is_empty():
+		return
+	var bus_index: int = AudioServer.get_bus_index(_effect_bus_name)
+	if bus_index >= 0:
+		AudioServer.set_bus_effect_enabled(bus_index, _lowpass_effect_index, enabled)
 
 ## Updates doppler pitch based on relative source/listener motion.
 ## @param delta Time elapsed since previous frame in seconds.
@@ -395,14 +454,16 @@ func _update_distance_filtering() -> void:
 	# Combined filter strength: the stronger of occlusion or distance
 	var filter_strength: float = max(_occlusion_filter_value * occlusion_intensity, distance_factor)
 
-	# Apply or remove the lowpass filter
-	xedats.clear_bus_effects(_effect_bus_name)
-	if filter_strength > 0.01:
-		var cutoff: float = lerpf(20000.0, 400.0, filter_strength)
-		var lowpass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
-		lowpass.cutoff_hz = cutoff
-		lowpass.resonance = 0.5
-		xedats.add_bus_effect(_effect_bus_name, lowpass)
+	# Update the cached lowpass in place (never re-create or clear the bus per frame).
+	if _lowpass_filter == null:
+		_lowpass_filter = AudioEffectLowPassFilter.new()
+		_lowpass_filter.resonance = 0.5
+		_lowpass_effect_index = xedats.add_bus_effect(_effect_bus_name, _lowpass_filter)
+
+	var cutoff: float = lerpf(20000.0, 400.0, filter_strength)
+	if absf(_lowpass_filter.cutoff_hz - cutoff) > 1.0:
+		_lowpass_filter.cutoff_hz = cutoff
+	_set_lowpass_enabled(filter_strength > 0.01)
 
 ## Returns current estimated velocity.
 ## @return Vector3 Current velocity estimate.

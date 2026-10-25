@@ -50,7 +50,7 @@ func _dispatch_event(event: MidiSequence.MidiEvent, track_idx: int) -> void:
 func _dispatch_note(event: MidiSequence.MidiEvent, is_on: bool) -> void:
 	if not is_on:
 		if stop_on_note_off:
-			_release_note(event.channel, event.note)
+			_stop_player_note(event.channel, event.note)
 		return
 
 	# Let parent handle basic dispatch (player creation, pitch, volume, category)
@@ -61,8 +61,9 @@ func _dispatch_note(event: MidiSequence.MidiEvent, is_on: bool) -> void:
 	if not _active_notes.has(key):
 		return
 
-	var player: Node = _active_notes[key] as Node
-	if player == null:
+	var note_info: Dictionary = _active_notes[key] as Dictionary
+	var player: Node = note_info.get("player") as Node
+	if player == null or not is_instance_valid(player):
 		return
 
 	if is_2d:
@@ -104,10 +105,11 @@ func _apply_channel_jitter(event: MidiSequence.MidiEvent) -> void:
 	_jitter_accumulator[event.channel] = accumulated - jitter
 
 
-func _release_note(channel: int, note: int) -> void:
+func _stop_player_note(channel: int, note: int) -> void:
 	var key: int = (channel << 8) | note
 	if _active_notes.has(key):
-		var player: Node = _active_notes[key] as Node
+		var note_info: Dictionary = _active_notes[key] as Dictionary
+		var player: Node = note_info.get("player") as Node
 		if player != null and is_instance_valid(player):
 			player.stop()
 		_active_notes.erase(key)
