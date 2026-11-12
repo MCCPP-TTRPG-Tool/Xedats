@@ -1,0 +1,24 @@
+{
+  "standard": "dreamengine.plugin/1",
+  "id": "xedats",
+  "name": "Xedats",
+  "version": "1.1.0",
+  "kind": "tool",
+  "description": "Dynamic 2D/3D game audio for stock Godot.",
+  "author": "XenoLoaf",
+  "license": "MIT",
+  "engine": {"min": "4.7.2", "fork": "any"},
+  "discovery": {
+    "category": "Tools",
+    "tags": ["audio", "stock-godot", "midi", "gltf"],
+    "default_selected": true
+  },
+  "capabilities": {"provides": [], "requires": []},
+  "dependencies": {},
+  "distribution": {
+    "variants": ["native", "dreamengine"]
+  },
+  "entry": {
+    "editor": "res://addons/xedats/plugin.gd"
+  }
+}
