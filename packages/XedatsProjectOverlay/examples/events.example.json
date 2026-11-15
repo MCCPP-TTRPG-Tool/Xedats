@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "events": {
+    "mygame.ui.confirm": {
+      "streams": [
+        "res://audio/ui/confirm_01.ogg",
+        "res://audio/ui/confirm_02.ogg"
+      ],
+      "playback_mode": "random_no_repeat",
+      "volume": 0.8,
+      "pitch": 1.0,
+      "volume_variation": [0.95, 1.05],
+      "pitch_variation": [0.98, 1.02],
+      "category": "ui",
+      "is_3d": false,
+      "max_playback": 2,
+      "metadata": {
+        "owner": "ui"
+      }
+    },
+    "mygame.world.door_open": {
+      "container": "res://audio/world/door_open.tres",
+      "category": "sfx",
+      "is_3d": true,
+      "max_playback": 4
+    }
+  }
+}

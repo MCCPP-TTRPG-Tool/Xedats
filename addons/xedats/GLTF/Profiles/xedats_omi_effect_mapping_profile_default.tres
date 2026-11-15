@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="XedatsOMIEffectMappingProfile" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://ProjectHelix/Xedats/Modules/GLTF/xedats_omi_effect_mapping_profile.gd" id="1_omi_map"]
+[ext_resource type="Script" path="res://addons/xedats/GLTF/xedats_omi_effect_mapping_profile.gd" id="1_omi_map"]
 
 [resource]
 script = ExtResource("1_omi_map")

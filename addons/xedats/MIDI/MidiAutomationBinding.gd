@@ -62,7 +62,7 @@ func apply(value: int) -> void:
 
 
 func _apply_category_volume(value: float) -> void:
-	if not ClassDB.class_exists(&"XedatsSingleton"):
+	if not XedatsModuleLoader.has_global_class("XedatsSingleton"):
 		return
 	if target_name.is_empty():
 		return

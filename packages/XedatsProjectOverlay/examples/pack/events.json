@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "events": {
+    "example.pack.chime": {
+      "streams": ["res://audio/example.ogg"],
+      "category": "sfx",
+      "is_3d": true,
+      "volume": 1.0
+    }
+  }
+}

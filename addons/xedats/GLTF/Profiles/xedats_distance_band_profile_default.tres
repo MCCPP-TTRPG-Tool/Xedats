@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="XedatsDistanceBandProfile" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://ProjectHelix/Xedats/Modules/GLTF/xedats_distance_band_profile.gd" id="1_distband"]
+[ext_resource type="Script" path="res://addons/xedats/GLTF/xedats_distance_band_profile.gd" id="1_distband"]
 
 [resource]
 script = ExtResource("1_distband")

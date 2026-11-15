@@ -11,7 +11,10 @@ Zero-dependency 3D/2D audio system plugin for Godot 4.7+.
 - `GLTF_Docs/` — authoring guides and research references
 - `Shared/` — shared module loader
 - `editor/` — inspector plugins for distance bands, propagation, and MIDI note maps
+- `Integrations/Xebug/` — optional Xebug provider adapter and command reference
+- `xebug_provider.tres` — provider manifest discovered by Xebug 1.1.0+
 - `Tests_GLTF/` — headless fixture tests for the GLTF import pipeline (optional)
+- `Tests_Xebug/` — headless tests for the Xebug provider adapter (optional)
 - `Getting_Started.md` — practical setup guide
 - `Xedats.md` — comprehensive API reference
 
@@ -42,13 +45,26 @@ The singleton creates itself lazily and attaches to the scene tree — no autolo
 
 Enable **Xedats Distance Band Editor** in `Project Settings → Plugins` to use the inspector previews and Propagation Baker dock.
 
+## Xebug Integration
+
+Xebug 1.1.0+ discovers `xebug_provider.tres` at the addon root and activates the
+adapter only when a `XebugConsole` instance exists. Xedats never instantiates
+Xebug, and the adapter has no static Xebug type references, so the core addon
+still compiles and runs when Xebug is absent.
+
+See [Integrations/Xebug/README.md](Integrations/Xebug/README.md) for the command
+reference and migration from the deprecated `XedatsConsoleModule` package.
+
 ## Optional Components
 
 | Component | Path | Removal |
 |-----------|------|---------|
-| MIDI module | `addons/xedats/MIDI/` | Delete the folder |
-| GLTF module | `addons/xedats/GLTF/` | Delete the folder |
-| GLTF tests | `addons/xedats/Tests_GLTF/` | Delete the folder |
+| MIDI module | `addons/xedats/MIDI/` | Delete the folder; editor MIDI tools are gated |
+| GLTF module | `addons/xedats/GLTF/` | Delete the folder; editor GLTF tools are gated |
+| GLTF tests | `addons/xedats/Tests_GLTF/` | Delete with the GLTF module |
+| 2D tests | `addons/xedats/Tests_2D/` | Delete if not validating 2D audio |
+| Xebug provider | `addons/xedats/xebug_provider.tres`, `addons/xedats/Integrations/Xebug/` | Delete both |
+| Xebug provider tests | `addons/xedats/Tests_Xebug/` | Delete the folder |
 
 ## License
 

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "lines": {
+    "greeting": {
+      "event": "mygame.dialogue.greeting",
+      "text_key": "dlg.greeting",
+      "duration_ms": 1500
+    },
+    "reply": {
+      "event": "mygame.dialogue.reply",
+      "text_key": "dlg.reply",
+      "duration_ms": 1200
+    }
+  }
+}

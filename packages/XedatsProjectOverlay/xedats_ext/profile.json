@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "modules": {
+    "core": true,
+    "2d": true,
+    "midi": false,
+    "gltf": true
+  },
+  "voice_budget": {
+    "max_pool_size": 32,
+    "max_pool_size_2d": 32,
+    "default_player_pool_size": 16,
+    "default_player_2d_pool_size": 16,
+    "max_simultaneous_sounds": 64
+  },
+  "category_bus_map": {
+    "sfx": "SFX",
+    "music": "Music",
+    "voice": "VoiceLines",
+    "ambience": "Ambient"
+  },
+  "bus_parents": {},
+  "effect_chains": {},
+  "profile_resources": {}
+}

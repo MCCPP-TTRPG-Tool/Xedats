@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "default_state": "explore",
+  "layers": {
+    "base": {"event": "mygame.music.base", "bus": "MusicBase"},
+    "perc": {"event": "mygame.music.perc", "bus": "MusicPerc"}
+  },
+  "states": {
+    "explore": {"base": 1.0, "perc": 0.0},
+    "combat": {"base": 0.6, "perc": 1.0}
+  },
+  "transitions": {
+    "explore->combat": {"quantize": "bar", "fade_ms": 500},
+    "combat->explore": {"quantize": "bar", "fade_ms": 800}
+  }
+}

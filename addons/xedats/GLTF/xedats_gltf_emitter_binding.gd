@@ -534,8 +534,8 @@ func _get_distance_band_profile() -> Resource:
 	if _distance_band_profile != null:
 		return _distance_band_profile
 	_distance_band_profile = DISTANCE_BAND_POLICY_SCRIPT.load_default_profile(
-		XedatsGLTFConfig.resources_root() + "/GLTF/xedats_distance_band_profile_default.tres",
-		XedatsGLTFConfig.modules_root() + "/GLTF/xedats_distance_band_profile.gd"
+		XedatsGLTFConfig.resources_root() + "/xedats_distance_band_profile_default.tres",
+		XedatsGLTFConfig.modules_root() + "/xedats_distance_band_profile.gd"
 	)
 	return _distance_band_profile
 

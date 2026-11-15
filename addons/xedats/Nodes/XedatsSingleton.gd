@@ -200,6 +200,8 @@ const CATEGORY_EFFECT_BUS_MAP: Dictionary = {
 	"VoiceLines": "VoiceLinesEffects",
 	"Ambient": "AmbientEffects"
 }
+const PLAYER_2D_SCRIPT_PATH: String = "res://addons/xedats/Nodes/XedatsPlayer2D.gd"
+const LISTENER_2D_SCRIPT_PATH: String = "res://addons/xedats/Nodes/XedatsListener2D.gd"
 
 ## @var _custom_buses
 ## Dictionary mapping tracked audio bus names to their AudioServer bus indices.
@@ -311,7 +313,7 @@ func _ready() -> void:
 	
 	# Initialize the audio system
 	_initialize_audio_system()
-	if ClassDB.class_exists(&"XedatsPlayer2D"):
+	if XedatsModuleLoader.is_2d_available():
 		_initialize_audio_system_2d()
 	_ensure_builtin_effect_buses()
 	_ensure_builtin_base_buses()
@@ -337,7 +339,7 @@ func _ready() -> void:
 	add_child(timer)
 	
 	# Set up 2D auto cleanup timer
-	if ClassDB.class_exists(&"XedatsPlayer2D"):
+	if XedatsModuleLoader.is_2d_available():
 		var timer_2d: Timer = Timer.new()
 		timer_2d.wait_time = auto_cleanup_interval
 		timer_2d.autostart = true
@@ -365,10 +367,12 @@ func _initialize_audio_system() -> void:
 
 ## Initializes the 2D player pool.
 func _initialize_audio_system_2d() -> void:
-	if not ClassDB.class_exists(&"XedatsPlayer2D"):
+	if not XedatsModuleLoader.is_2d_available():
 		return
 	for i in default_player_2d_pool_size:
 		var player_2d: Node = _create_player_2d()
+		if player_2d == null:
+			break
 		_player_2d_pool.append(player_2d)
 
 	if enable_debug_logging:
@@ -438,7 +442,7 @@ func _create_player() -> XedatsPlayer3D:
 ## Returns a pre-allocated 2D audio player from the pool.
 ## @return Node A ready-to-use 2D audio player, or null if 2D is unavailable.
 func get_player_2d_from_pool() -> Node:
-	if not ClassDB.class_exists(&"XedatsPlayer2D"):
+	if not XedatsModuleLoader.is_2d_available():
 		return null
 	if not _ensure_capacity_2d():
 		return null
@@ -447,6 +451,8 @@ func get_player_2d_from_pool() -> Node:
 
 	if _player_2d_pool.is_empty():
 		player = _create_player_2d()
+		if player == null:
+			return null
 		if enable_debug_logging:
 			print("Xedats: Created new 2D player (pool empty)")
 	else:
@@ -533,10 +539,20 @@ func _is_stream_looping(p_stream: AudioStream) -> bool:
 	return false
 
 
+## Instantiates an optional module script by path, or returns null when absent.
+func _instantiate_optional_script(p_script_path: String) -> Node:
+	var script: Script = load(p_script_path) as Script
+	if script == null or not script.can_instantiate():
+		return null
+	return script.new() as Node
+
+
 ## Creates a new pooled 2D player node and adds it under the singleton.
-## @return Node Newly created 2D player node.
+## @return Node Newly created 2D player node, or null if 2D is unavailable.
 func _create_player_2d() -> Node:
-	var player: Node = ClassDB.instantiate(&"XedatsPlayer2D") as Node
+	var player: Node = _instantiate_optional_script(PLAYER_2D_SCRIPT_PATH)
+	if player == null:
+		return null
 	player.name = "XedatsPlayer2D_%d" % _next_player_2d_id
 	_next_player_2d_id += 1
 	add_child(player)
@@ -658,10 +674,12 @@ func get_current_listener() -> XedatsListener3D:
 ## @param parent Optional parent node to attach the listener to.
 ## @return Node A ready-to-use 2D audio listener, or null if 2D is unavailable.
 func create_listener_2d(position: Vector2 = Vector2.ZERO, parent: Node = null) -> Node:
-	if not ClassDB.class_exists(&"XedatsListener2D"):
+	if not XedatsModuleLoader.is_2d_available():
 		return null
 
-	var listener: Node = ClassDB.instantiate(&"XedatsListener2D") as Node
+	var listener: Node = _instantiate_optional_script(LISTENER_2D_SCRIPT_PATH)
+	if listener == null:
+		return null
 	listener.name = "XedatsListener2D_%d" % _next_listener_2d_id
 	_next_listener_2d_id += 1
 	listener.global_position = position
@@ -1365,14 +1383,14 @@ func get_system_health() -> Dictionary:
 		health["status"] = "warning"
 		health["warnings"].append("3D player pool running low")
 
-	if _player_2d_pool.size() < default_player_2d_pool_size * 0.25 and ClassDB.class_exists(&"XedatsPlayer2D"):
+	if _player_2d_pool.size() < default_player_2d_pool_size * 0.25 and XedatsModuleLoader.is_2d_available():
 		health["status"] = "warning"
 		health["warnings"].append("2D player pool running low")
 
 	if metrics["listener_count"] == 0:
 		health["warnings"].append("No 3D audio listeners registered")
 
-	if metrics["listener_count_2d"] == 0 and ClassDB.class_exists(&"XedatsListener2D"):
+	if metrics["listener_count_2d"] == 0 and XedatsModuleLoader.is_2d_available():
 		health["warnings"].append("No 2D audio listeners registered")
 	
 	if health["capacity_usage_percent"] > 95.0:

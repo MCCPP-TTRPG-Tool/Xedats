@@ -71,7 +71,7 @@ func _import_preflight(state: GLTFState, extensions: PackedStringArray) -> Error
 		return ERR_SKIP
 
 	_warning_rate_limit_seen.clear()
-	_suppress_warnings = bool(state.get_additional_data(DATA_KEY_SUPPRESS_WARNINGS))
+	_suppress_warnings = state.get_additional_data(DATA_KEY_SUPPRESS_WARNINGS) == true
 
 	var parse_cache: Dictionary = {
 		"khr_sources": [],
@@ -189,7 +189,7 @@ func _resolve_emitter_payload(state: GLTFState, parse_cache: Dictionary, gltf_no
 	if emitter_index < 0:
 		return {}
 
-	var emitters: Array[Dictionary] = parse_cache.get("khr_emitters", [])
+	var emitters: Array[Dictionary] = _as_dictionary_array(parse_cache.get("khr_emitters", []))
 	if emitter_index >= emitters.size():
 		push_warning("Xedats glTF: emitter index %d is out of range" % emitter_index)
 		return {}
@@ -234,7 +234,7 @@ func _resolve_emitter_payload(state: GLTFState, parse_cache: Dictionary, gltf_no
 		"event_name": resolved_event_name,
 		"category": resolved_category,
 		"gain": clamp(float(emitter_data.get("gain", 1.0)), 0.0, 1.0),
-		"loop": bool(emitter_data.get("loop", false)),
+		"loop": emitter_data.get("loop", false) == true,
 		"source_indices": source_indices,
 		"source_paths": source_paths,
 		"xedats_suppress_runtime_warnings": _suppress_warnings,
@@ -254,7 +254,7 @@ func _get_reflection_budget_profile() -> Resource:
 		return _reflection_budget_profile
 
 	var profile_path: String = XedatsGLTFConfig.resources_root() \
-		+"/GLTF/xedats_reflection_budget_profile_default.tres"
+		+"/xedats_reflection_budget_profile_default.tres"
 	var loaded_resource: Resource = ResourceLoader.load(profile_path)
 	if loaded_resource != null and loaded_resource.has_method("get_budget_cap"):
 		_reflection_budget_profile = loaded_resource
@@ -262,7 +262,7 @@ func _get_reflection_budget_profile() -> Resource:
 
 	push_warning("Xedats glTF: reflection budget profile missing at '%s'; using built-in defaults" % profile_path)
 	var fallback_script: Script = ResourceLoader.load(
-		XedatsGLTFConfig.modules_root() + "/GLTF/xedats_reflection_budget_profile.gd"
+		XedatsGLTFConfig.modules_root() + "/xedats_reflection_budget_profile.gd"
 	)
 	_reflection_budget_profile = fallback_script.new()
 	return _reflection_budget_profile
@@ -328,7 +328,7 @@ func _resolve_precomputed_propagation_payload(validated_extras: Dictionary, emit
 
 
 func _get_precomputed_propagation_resolver() -> Script:
-	var resolver_path: String = XedatsGLTFConfig.modules_root() + "/GLTF/xedats_precomputed_propagation_resolver.gd"
+	var resolver_path: String = XedatsGLTFConfig.modules_root() + "/xedats_precomputed_propagation_resolver.gd"
 	var resolver_script: Script = ResourceLoader.load(resolver_path)
 	if resolver_script == null:
 		push_warning(
@@ -477,7 +477,7 @@ func _get_omi_effect_mapping_profile() -> Resource:
 		return _omi_effect_mapping_profile
 
 	var profile_path: String = XedatsGLTFConfig.resources_root() \
-		+"/GLTF/xedats_omi_effect_mapping_profile_default.tres"
+		+"/xedats_omi_effect_mapping_profile_default.tres"
 	var loaded_resource: Resource = ResourceLoader.load(profile_path)
 	if loaded_resource != null and loaded_resource.has_method("create_effect_chain_from_material"):
 		_omi_effect_mapping_profile = loaded_resource
@@ -485,7 +485,7 @@ func _get_omi_effect_mapping_profile() -> Resource:
 
 	push_warning("Xedats glTF: OMI effect mapping profile missing at '%s'; using built-in defaults" % profile_path)
 	var fallback_script: Script = ResourceLoader.load(
-		XedatsGLTFConfig.modules_root() + "/GLTF/xedats_omi_effect_mapping_profile.gd"
+		XedatsGLTFConfig.modules_root() + "/xedats_omi_effect_mapping_profile.gd"
 	)
 	if fallback_script != null:
 		_omi_effect_mapping_profile = fallback_script.new()
@@ -882,7 +882,7 @@ func _parse_weight_value(value: Variant) -> float:
 ##   1. [code]extras.xedats_path[/code] — explicit override, skips URI resolution.[br]
 ##   2. [code]uri[/code] field — normalised through [method _normalize_resource_uri].
 func _resolve_source_path(state: GLTFState, parse_cache: Dictionary, source_index: int) -> String:
-	var sources: Array[Dictionary] = parse_cache.get("khr_sources", [])
+	var sources: Array[Dictionary] = _as_dictionary_array(parse_cache.get("khr_sources", []))
 	if source_index < 0 or source_index >= sources.size():
 		return ""
 

@@ -13,11 +13,18 @@ This subfolder contains the MIDI foundation layer. It is **fully optional** — 
 
 - `Core/` — `AudioEventSystem`, `AudioArrayContainer`
 - `Nodes/` — `XedatsSingleton`
+- `Shared/` — `XedatsModuleLoader` (optional-module probe)
 
-## Dependencies (none to be deleted with this)
+## Editor integration
 
-No other Xedats directory depends on MIDI classes. Deleting this folder never breaks anything else.
+The MIDI note-map inspector, piano-roll editor, and MIDI Manager panel live in
+`editor/` but are gated by `XedatsModuleLoader.is_midi_available()`. They are not
+loaded when `MIDI/` is absent. For a fully clean removal, also delete
+`editor/midi_note_map_inspector_plugin.gd`,
+`editor/midi_note_map_visual_editor.gd`, and `editor/midi_device_panel.gd`.
 
 ## Safety
 
-Use `XedatsModuleLoader.is_midi_available()` before accessing any MIDI class at runtime.
+Use `XedatsModuleLoader.is_midi_available()` before accessing any MIDI class at
+runtime. The probe uses the global script-class cache and resource paths, not
+`ClassDB.class_exists()` (which does not see GDScript `class_name` types).

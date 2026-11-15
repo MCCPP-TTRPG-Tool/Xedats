@@ -1,6 +1,6 @@
-[gd_scene format=3 uid="uid://ckvfhe4r5wj2c"]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" uid="uid://dsui34qroigre" path="res://ProjectHelix/Xedats/Tests/GLTF/xedats_gltf_fixture_runner.gd" id="1_script"]
+[ext_resource type="Script" path="res://addons/xedats/Tests_GLTF/GLTF/xedats_gltf_fixture_runner.gd" id="1_script"]
 
-[node name="XedatsGLTFFixtureRunner" type="Node" unique_id=1095231578]
+[node name="XedatsGLTFFixtureRunner" type="Node"]
 script = ExtResource("1_script")

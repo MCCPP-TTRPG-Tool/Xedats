@@ -1006,7 +1006,7 @@ func _validate_dynamic_approximation_service() -> void:
 
 	# --- Phase 11 portal state integration ---
 	var profile_stub: Resource = load(
-		XedatsGLTFConfig.resources_root() + "/GLTF/xedats_distance_band_profile_default.tres"
+		XedatsGLTFConfig.resources_root() + "/xedats_distance_band_profile_default.tres"
 	)
 	var portal_emitter: Node3D = Node3D.new()
 	add_child(portal_emitter)

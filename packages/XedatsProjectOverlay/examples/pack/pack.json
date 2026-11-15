@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "example.pack",
+  "version": "1.0.0",
+  "events": "events.json",
+  "cues": "cues.json"
+}

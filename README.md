@@ -67,11 +67,14 @@ Xedats ships as a single package, but several components are optional and can be
 | Component | Location | Purpose | Removable? |
 |-----------|----------|---------|------------|
 | **Editor plugin** | `addons/xedats/editor/` | Inspector preview for distance band profiles, propagation profile baker dock | Yes — editor-only, not needed at runtime |
-| **Console module** | `packages/XedatsConsoleModule/` | Command bridge (`audio list_buses`, `audio inspect_player`, etc.) for [Xebug](https://github.com/XenoLoaf/Xebug) or compatible console hosts | Yes — separate optional package |
-| **GLTF module** | `addons/xedats/GLTF/` | `GLTFDocumentExtension` bridge for importing audio metadata from glTF files | Yes — safe to delete if you don't use glTF audio import |
-| **GLTF Tests** | `addons/xedats/Tests_GLTF/` | Headless fixture tests for the glTF import pipeline (25+ fixtures) | Yes — only needed if validating the GLTF importer |
+| **Xebug provider** | `addons/xedats/xebug_provider.tres`, `addons/xedats/Integrations/Xebug/` | Built-in `xedats.*` console commands. Activates only when [Xebug](https://github.com/XenoLoaf/Xebug) 1.1.0+ is present; Xedats never instantiates it. | Yes — delete the manifest and integration folder |
+| **Console module (deprecated)** | `packages/XedatsConsoleModule/` | Legacy manual bridge. `xd.*` commands are obsolete and the bare `audio` command is superseded. Kept for source compatibility only. | Yes — do not use in new projects |
+| **Project overlay** | `packages/XedatsProjectOverlay/` | Project-owned data catalog and XE2–XE6 modules: events, cues, voice budget, buses, effects, providers, scheduler, adaptive music, dialogue, data packs, doctor, and reload. Copy `xedats_ext/` into the project root; never edit the core. | Yes — separate optional package |
+| **GLTF module** | `addons/xedats/GLTF/` | `GLTFDocumentExtension` bridge for importing audio metadata from glTF files | Yes — delete the folder; editor GLTF tools are gated |
+| **GLTF Tests** | `addons/xedats/Tests_GLTF/` | Headless fixture tests for the glTF import pipeline (25+ fixtures) | Yes — delete with the GLTF module |
+| **2D Tests** | `addons/xedats/Tests_2D/` | Headless 2D pool, listener, and event-dispatch tests | Yes — delete if not validating 2D audio |
 | **GLTF Docs** | `addons/xedats/GLTF_Docs/` | Authoring guides and research references for the glTF audio module | Yes — documentation only |
-| **MIDI module** | `addons/xedats/MIDI/` | MIDI parser, sequencer, note map, hardware input, stinger/layering/gate effects | Yes — delete the `MIDI/` folder if unused |
+| **MIDI module** | `addons/xedats/MIDI/` | MIDI parser, sequencer, note map, hardware input, stinger/layering/gate effects | Yes — delete the `MIDI/` folder; editor MIDI tools are gated |
 | **Xebug companion modules** | `xebug-modules` branch | Pool monitor, bus inspector, event monitor, runtime validator for [Xebug](https://github.com/XenoLoaf/Xebug) | Yes — separate branch, not on `main` |
 
 ### Enabling the Editor Plugin
@@ -80,22 +83,50 @@ Xedats ships as a single package, but several components are optional and can be
 2. Go to **Project Settings → Plugins** and enable **Xedats — Dynamic Audio Tool System**.
 3. The Propagation Baker dock appears in the right panel (drag to reposition).
 
-### Enabling the Console Module
+### Enabling the Xebug Integration (built-in)
 
-1. Copy `packages/XedatsConsoleModule/` into your project.
-2. After your host console (e.g., Xebug) is available, call:
+The integration is included in `addons/xedats/`; no package copying or autoload is required.
+
+1. Install Xebug 1.1.0+ under `res://addons/` (current release: `res://addons/xebug/`).
+2. Create the console from your project when you want it:
 ```gdscript
-var bridge: XedatsConsoleModule = XedatsConsoleModule.new()
-add_child(bridge)
+var console: Node = XebugConsole.instance()
 ```
-The module auto-registers `audio`, `xd.panel`, `xd.overlay`, `xd.trace`, `xd.status`, `xd.refresh`, and `xd.feed` commands.
+3. Xebug scans `res://addons/*/xebug_provider.tres` during console initialization. The Xedats manifest registers the `xedats.*` commands only when Xebug is present.
+4. Run `providers` in the console and confirm `Xedats` is listed.
+
+Xedats does not call `XebugConsole.instance()` itself and does not require Xebug to compile or run. See `addons/xedats/Integrations/Xebug/README.md` for the command reference and migration notes.
+
+The old `packages/XedatsConsoleModule/` package is deprecated. Its `xd.*` commands are obsolete (the backing `XedatsDebugTool` no longer exists) and the bare `audio` command is superseded by `xedats.*`. Do not instantiate it in new projects.
+
+### Enabling the Project Overlay
+
+1. Copy `packages/XedatsProjectOverlay/xedats_ext/` into the project root as `res://xedats_ext/`.
+2. Edit `events.json`, `cues.json`, `profile.json`, optional XE3–XE6 data files, provider descriptors, and `packs` in `xedats_ext.json`.
+3. Call the boot once after the Xedats singleton is ready:
+```gdscript
+var result: Dictionary = XedatsExtBoot.install("res://xedats_ext")
+if not bool(result.get("ok", false)):
+    push_error(result.get("message", ""))
+```
+The overlay registers events and creates only the project-owned buses it declares.
+See `packages/XedatsProjectOverlay/README.md` for schemas and teardown.
+
+Validate the data headlessly:
+
+```bash
+godot --headless --path <project> --script res://xedats_ext/doctor.gd
+```
+
+For live tuning, `boot.reload()` stops overlay-owned playbacks and re-installs
+from the same root.
 
 Xebug companion modules (pool monitor, bus inspector, event monitor, runtime validator) are available on the **[`xebug-modules`](../../tree/xebug-modules)** branch.
 
 ### Enabling glTF Audio Import
 
 1. Ensure `addons/xedats/GLTF/` and `addons/xedats/GLTF/Profiles/` are present.
-2. Enable plugin: `res://addons/xedats_gltf/plugin.cfg` in **Project Settings → Plugins**.
+2. Enable plugin: `res://addons/xedats/plugin.cfg` in **Project Settings → Plugins**.
 3. See **[GLTF_Docs/Setup_GLTF_Audio_Surfaces.md](addons/xedats/GLTF_Docs/Setup_GLTF_Audio_Surfaces.md)** for full authoring guidance.
 4. The `Tests_GLTF/` folder contains fixture-based import validation tests — safe to omit in shipped builds.
 
@@ -121,7 +152,8 @@ Xedats-Standalone/
 │       ├── Xedats.md            ← comprehensive API reference
 │       └── Getting_Started.md   ← practical usage guide
 ├── packages/
-│   └── XedatsConsoleModule/     ← optional console command bridge
+│   ├── XedatsConsoleModule/     ← deprecated console command bridge
+│   └── XedatsProjectOverlay/    ← optional project-owned data overlay
 ├── .gitattributes
 ├── .gitignore
 ├── LICENSE

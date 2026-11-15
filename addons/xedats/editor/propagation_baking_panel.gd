@@ -37,7 +37,7 @@ var _target_bus_edit: LineEdit
 
 
 func _ready() -> void:
-	if not ClassDB.class_exists(&"XedatsGLTFConfig"):
+	if not XedatsModuleLoader.is_gltf_available():
 		_config_not_found_ui()
 		return
 
@@ -104,7 +104,6 @@ func _build_ui() -> void:
 	_file_list = ItemList.new()
 	_file_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_file_list.item_selected.connect(_on_file_selected)
-	_file_list.nothing_selected.connect(_on_nothing_selected)
 	left_vbox.add_child(_file_list)
 
 	var list_btn_hbox: HBoxContainer = HBoxContainer.new()
@@ -392,12 +391,6 @@ func _on_file_selected(index: int) -> void:
 	_dirty = false
 	_populate_form(profile as XedatsPrecomputedPropagationProfile)
 	_set_detail_visible(true)
-
-
-func _on_nothing_selected() -> void:
-	_selected_path = ""
-	_dirty = false
-	_set_detail_visible(false)
 
 
 # ── Form population ─────────────────────────────────────────────

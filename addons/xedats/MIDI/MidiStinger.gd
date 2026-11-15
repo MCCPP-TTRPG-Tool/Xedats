@@ -108,7 +108,7 @@ func _trigger_next_stinger() -> void:
 
 
 func _create_stinger_sequencer(definition: MidiStingerDefinition) -> MidiSequencer:
-	if not ClassDB.class_exists(&"MidiSoundDesignTimeline"):
+	if not XedatsModuleLoader.has_script("res://addons/xedats/MIDI/MidiSoundDesignTimeline.gd"):
 		var seq: MidiSequencer = MidiSequencer.new()
 		seq.sequence = definition.sequence
 		seq.note_map = note_map

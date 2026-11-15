@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "defaults": {
+    "priority": 0,
+    "cooldown_ms": 0,
+    "max_concurrent": 0
+  },
+  "events": {
+    "mygame.ui.confirm": {
+      "priority": 80,
+      "max_concurrent": 2
+    },
+    "mygame.dialogue": {
+      "priority": 100,
+      "cooldown_ms": 250,
+      "max_concurrent": 1
+    }
+  },
+  "categories": {
+    "VoiceLines": {
+      "priority": 100,
+      "max_concurrent": 1
+    },
+    "Music": {
+      "priority": 10,
+      "max_concurrent": 2
+    }
+  },
+  "ducking": [
+    {
+      "source": "VoiceLines",
+      "targets": ["Music"],
+      "amount_db": -8.0,
+      "attack_ms": 100,
+      "release_ms": 300
+    }
+  ]
+}

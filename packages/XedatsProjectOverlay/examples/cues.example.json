@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "cues": {
+    "ui.confirm": {
+      "event": "mygame.ui.confirm",
+      "volume": 0.7,
+      "pitch": 1.0
+    },
+    "world.door_open": {
+      "event": "mygame.world.door_open",
+      "volume": 0.9
+    }
+  }
+}

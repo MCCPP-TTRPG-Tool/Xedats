@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "update_hz": 10.0,
+  "materials": {
+    "concrete": {
+      "occlusion_intensity": 0.8,
+      "gain_scale": 0.7,
+      "enable_distance_filtering": true
+    },
+    "wood": {
+      "occlusion_intensity": 0.35,
+      "gain_scale": 1.0
+    }
+  },
+  "rooms": {
+    "cave": {
+      "material": "concrete",
+      "gain_scale": 0.8
+    },
+    "tavern": {
+      "material": "wood",
+      "gain_scale": 1.0
+    }
+  },
+  "portals": {
+    "cave_mouth": {
+      "from": "cave",
+      "to": "tavern",
+      "material": "wood",
+      "gain_scale": 0.9
+    }
+  }
+}

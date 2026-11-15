@@ -23,8 +23,12 @@ If you delete `GLTF/`, also delete:
 - `addons/xedats/editor/distance_band_profile_inspector_plugin.gd` — depends on `XedatsDistanceBandProfile`
 - `addons/xedats/editor/distance_band_profile_preview.gd` — depends on `XedatsDistanceBandProfile`
 
-The `addons/xedats/plugin.gd` editor plugin safely skips these if the files are missing (uses `ResourceLoader.exists()` guards).
+The `addons/xedats/plugin.gd` editor plugin gates these panels with
+`XedatsModuleLoader.is_gltf_available()`, so they are not loaded when `GLTF/` is
+absent. Deleting them is still recommended for a fully clean removal.
 
 ## Safety
 
 Use `XedatsModuleLoader.is_gltf_available()` before accessing any GLTF class at runtime.
+The probe uses the global script-class cache and resource paths, not
+`ClassDB.class_exists()` (which does not see GDScript `class_name` types).

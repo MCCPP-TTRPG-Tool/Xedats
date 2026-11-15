@@ -1,4 +1,16 @@
-# Xedats Console Module
+# Xedats Console Module (DEPRECATED)
+
+> **DEPRECATED — use the built-in Xebug provider instead.**
+>
+> Xedats now ships `addons/xedats/xebug_provider.tres`, which Xebug 1.1.0
+> discovers automatically. Do not add this module to new projects.
+>
+> - The `xd.*` commands are obsolete; their backing `XedatsDebugTool` no longer
+>   exists in Xebug 1.1.0.
+> - The bare `audio` command is superseded by the `xedats.*` namespace.
+> - This package is retained only for source compatibility.
+>
+> See `addons/xedats/Integrations/Xebug/README.md` for the current integration.
 
 Runtime command bridge module for installing package-owned commands into a host command console.
 

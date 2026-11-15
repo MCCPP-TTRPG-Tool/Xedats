@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "cues": {
+    "pack.chime": {
+      "event": "example.pack.chime",
+      "volume": 0.8
+    }
+  }
+}

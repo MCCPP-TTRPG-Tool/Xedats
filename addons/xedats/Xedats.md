@@ -75,7 +75,7 @@ Xedats includes a `GLTFDocumentExtension` bridge for glTF audio metadata:
 - `XEDATS_audio_material` maps to deterministic `EffectChain` generation and node metadata.
 
 To enable importer registration in the editor:
-1. Enable plugin: `res://addons/xedats_gltf/plugin.cfg`.
+1. Enable plugin: `res://addons/xedats/plugin.cfg`.
 2. Keep Xedats runtime scripts available in project (default layout already satisfies this).
 
 If Xedats runtime services are unavailable during import, the importer logs warnings and falls back to simple playback binding instead of failing import.

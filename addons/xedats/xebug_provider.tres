@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="XebugProviderManifest" load_steps=3 format=3]
+
+[ext_resource type="Script" uid="uid://d0yk4t74bcmjt" path="res://addons/xebug/xebug_provider_manifest.gd" id="1_manifest"]
+[ext_resource type="Script" uid="uid://bujwvfmox5ax6" path="res://addons/xedats/Integrations/Xebug/xedats_xebug_provider.gd" id="2_provider"]
+
+[resource]
+script = ExtResource("1_manifest")
+provider_id = &"xedats"
+provider_script = ExtResource("2_provider")
+priority = 200
+capabilities = PackedStringArray("audio.buses", "audio.events", "audio.players", "audio.state")

@@ -1,5 +1,11 @@
 ## Xedats-specific command bridge for an XebugConsole host.
 ##
+## [b]DEPRECATED:[/b] use the built-in provider at
+## [code]res://addons/xedats/xebug_provider.tres[/code] instead. The [code]xd.*[/code]
+## commands are obsolete (XedatsDebugTool no longer exists in Xebug 1.1.0) and the
+## bare [code]audio[/code] command is superseded by the [code]xedats.*[/code]
+## namespace. This module is retained only for source compatibility.
+##
 ## This module owns the Xedats bridge commands and runtime audio inspection commands
 ## that used to live directly in the console core. It registers commands against the
 ## host console instance and unregisters them on teardown.
