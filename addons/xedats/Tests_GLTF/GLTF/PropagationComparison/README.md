@@ -23,15 +23,16 @@ if it cannot capture all three pairs or write the report.
 
 Each of the six samples contains the listener position and emitter distance in
 meters, the door state, the binding's runtime path and distance policy, the
-linked portal node, actual portal openness, and the gain read from the live
-player in linear units and dB. Player gain is measured before Godot's spatial
-attenuation and bus processing.
+linked portal node, whether the listener is across the doorway, actual portal
+openness, and the gain read from the live player in linear units and dB. Player
+gain is measured before Godot's spatial attenuation and bus processing.
 
-The fixture demonstrates Xedats' distance-band and portal-gain approximation.
-Its portal multiplier applies to the emitter at every position, including
-inside the source room. The partition and door show the test layout.
+The comparison uses the partition to identify the emitter and listener's
+rooms. Listeners on opposite sides of the partition use the door's gain
+multiplier. The source room uses a unity multiplier in both door states.
 
 With the bundled distance profile, the open-door gains at `NearSource`,
 `DoorThreshold`, and `FarRoom` are approximately 0.8, 0.64, and 0.4.
-Closing the door applies a factor of 0.35, yielding approximately 0.28, 0.224,
-and 0.14 respectively.
+With the door closed, the corresponding gains are 0.8, 0.224, and 0.14.
+The capture checks both the runtime portal multiplier and the applied gain
+for each open and closed pair.

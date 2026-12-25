@@ -9,6 +9,7 @@ const SAMPLE_TOLERANCE: float = 0.0001
 
 @onready var _door: PortalDoor = $Door
 @onready var _emitter: Marker3D = $Emitter
+@onready var _partition: Node3D = $Partition
 
 var _audio: XedatsSingleton
 var _events: AudioEventSystem
@@ -59,7 +60,6 @@ func _run_comparison() -> void:
 		"gain": EMITTER_GAIN,
 		"loop": true,
 		"xedats_distance_policy": "texture",
-		"xedats_dynamic_portal_closed_gain_scale": CLOSED_PORTAL_GAIN,
 		"xedats_dynamic_smoothing_mode": "linear",
 		"xedats_dynamic_attack_seconds": 0.01,
 		"xedats_dynamic_release_seconds": 0.01,
@@ -73,17 +73,26 @@ func _run_comparison() -> void:
 	_player.play()
 
 	var samples: Array[Dictionary] = []
+	var emitter_side: float = _partition.to_local(_emitter.global_position).x
 	for marker: Marker3D in $ListenerPositions.get_children():
 		_listener.global_position = marker.global_position
-		var opened: Dictionary = await _capture_sample(marker, true)
+		# The doorway is the only connection between the two sides of the partition.
+		var listener_side: float = _partition.to_local(marker.global_position).x
+		var crosses_doorway: bool = emitter_side * listener_side < 0.0
+		var closed_gain_scale: float = CLOSED_PORTAL_GAIN if crosses_doorway else 1.0
+		if not _binding.set_dynamic_portal_closed_gain_scale(closed_gain_scale):
+			await _finish("Could not set the portal gain for %s." % marker.name)
+			return
+		var opened: Dictionary = await _capture_sample(marker, true, crosses_doorway, 1.0)
 		if opened.is_empty():
 			await _finish("Timed out waiting for the open-door sample at %s." % marker.name)
 			return
-		var closed: Dictionary = await _capture_sample(marker, false)
+		var closed: Dictionary = await _capture_sample(marker, false, crosses_doorway, closed_gain_scale)
 		if closed.is_empty():
 			await _finish("Timed out waiting for the closed-door sample at %s." % marker.name)
 			return
-		if not is_equal_approx(float(closed.applied_gain_linear), float(opened.applied_gain_linear) * CLOSED_PORTAL_GAIN):
+		var expected_closed_gain: float = float(opened.applied_gain_linear) * closed_gain_scale
+		if not is_equal_approx(float(closed.applied_gain_linear), expected_closed_gain):
 			await _finish("The applied closed-door gain did not match the portal scale at %s." % marker.name)
 			return
 		samples.append(opened)
@@ -115,7 +124,9 @@ func _run_comparison() -> void:
 	await _finish()
 
 
-func _capture_sample(marker: Marker3D, is_open: bool) -> Dictionary:
+func _capture_sample(
+		marker: Marker3D, is_open: bool, crosses_doorway: bool, expected_portal_gain: float
+) -> Dictionary:
 	_door.set_open_state(is_open)
 	var distance: float = _emitter.global_position.distance_to(marker.global_position)
 	var openness: float = 1.0 if is_open else 0.0
@@ -129,6 +140,7 @@ func _capture_sample(marker: Marker3D, is_open: bool) -> Dictionary:
 			or not snapshot.portal_adapter_bound
 			or not is_equal_approx(float(snapshot.portal_bound_openness), openness)
 			or not is_equal_approx(float(record.get("portal_openness", -1.0)), openness)
+			or not is_equal_approx(float(record.get("portal_gain_scale", -1.0)), expected_portal_gain)
 			or absf(float(record.get("last_distance", -1.0)) - distance) > SAMPLE_TOLERANCE
 			or not record.get("has_player", false)
 			or not is_instance_valid(_player)
@@ -147,6 +159,7 @@ func _capture_sample(marker: Marker3D, is_open: bool) -> Dictionary:
 				"runtime_path": snapshot.runtime_path,
 				"distance_policy": snapshot.payload.xedats_distance_policy,
 				"portal_node": String(get_path_to(_door)),
+				"crosses_doorway": crosses_doorway,
 			},
 			"portal_openness": record.portal_openness,
 			"distance_gain_scale": record.last_gain_scale,
