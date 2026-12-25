@@ -54,3 +54,9 @@ Phase 12 validation checklist:
 - Dot path fixture binds adapter (`xedats_dynamic_portal_adapter_bound = true`) and updates portal openness from `0.0 -> 1.0` after open-state signal.
 - Bad path fixture (`khr_audio_emitter_portal_source_path_bad.gltf`) preserves payload key but leaves adapter unbound and does not set resolved-path metadata.
 - Bad path fixture emits unresolved-path warning and retains authored `xedats_dynamic_portal_openness` as runtime fallback.
+
+## Two-room propagation comparison
+
+Run the [comparison scene](PropagationComparison/README.md) to export the live
+emitter path, portal openness, and player gain at three listener positions
+with the door open and closed.

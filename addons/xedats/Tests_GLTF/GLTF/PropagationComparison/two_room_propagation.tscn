@@ -1,0 +1,174 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://addons/xedats/Tests_GLTF/GLTF/PropagationComparison/propagation_comparison.gd" id="1"]
+[ext_resource type="Script" path="res://addons/xedats/Tests_GLTF/GLTF/PropagationComparison/portal_door.gd" id="2"]
+
+[sub_resource type="BoxMesh" id="Box"]
+
+[sub_resource type="SphereMesh" id="Marker"]
+radius = 0.28
+height = 0.56
+
+[sub_resource type="StandardMaterial3D" id="SourceFloor"]
+albedo_color = Color(0.19, 0.33, 0.37, 1)
+
+[sub_resource type="StandardMaterial3D" id="ReceiveFloor"]
+albedo_color = Color(0.29, 0.32, 0.41, 1)
+
+[sub_resource type="StandardMaterial3D" id="Wall"]
+albedo_color = Color(0.57, 0.63, 0.68, 1)
+
+[sub_resource type="StandardMaterial3D" id="Door"]
+albedo_color = Color(0.91, 0.55, 0.18, 1)
+
+[sub_resource type="StandardMaterial3D" id="Probe"]
+shading_mode = 0
+albedo_color = Color(0.46, 0.95, 0.85, 1)
+
+[sub_resource type="StandardMaterial3D" id="Emitter"]
+shading_mode = 0
+albedo_color = Color(1, 0.67, 0.23, 1)
+
+[node name="TwoRoomPropagationComparison" type="Node3D"]
+script = ExtResource("1")
+
+[node name="SourceRoom" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="SourceRoom"]
+position = Vector3(-8, -0.15, 0)
+scale = Vector3(16, 0.3, 9)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("SourceFloor")
+
+[node name="WestWall" type="MeshInstance3D" parent="SourceRoom"]
+position = Vector3(-16, 1.45, 0)
+scale = Vector3(0.25, 2.9, 9)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="BackWall" type="MeshInstance3D" parent="SourceRoom"]
+position = Vector3(-8, 1.45, -4.5)
+scale = Vector3(16, 2.9, 0.25)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="ReceivingRoom" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="ReceivingRoom"]
+position = Vector3(11, -0.15, 0)
+scale = Vector3(22, 0.3, 9)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("ReceiveFloor")
+
+[node name="EastWall" type="MeshInstance3D" parent="ReceivingRoom"]
+position = Vector3(22, 1.45, 0)
+scale = Vector3(0.25, 2.9, 9)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="BackWall" type="MeshInstance3D" parent="ReceivingRoom"]
+position = Vector3(11, 1.45, -4.5)
+scale = Vector3(22, 2.9, 0.25)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="Partition" type="Node3D" parent="."]
+
+[node name="North" type="MeshInstance3D" parent="Partition"]
+position = Vector3(0, 1.45, -2.9)
+scale = Vector3(0.25, 2.9, 3.2)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="South" type="MeshInstance3D" parent="Partition"]
+position = Vector3(0, 1.45, 2.9)
+scale = Vector3(0.25, 2.9, 3.2)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="Lintel" type="MeshInstance3D" parent="Partition"]
+position = Vector3(0, 2.7, 0)
+scale = Vector3(0.25, 0.4, 2.6)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Wall")
+
+[node name="Door" type="Node3D" parent="."]
+position = Vector3(0, 0, -1.3)
+script = ExtResource("2")
+
+[node name="Panel" type="MeshInstance3D" parent="Door"]
+position = Vector3(0, 1.25, 1.3)
+scale = Vector3(0.15, 2.5, 2.6)
+mesh = SubResource("Box")
+surface_material_override/0 = SubResource("Door")
+
+[node name="Emitter" type="Marker3D" parent="."]
+position = Vector3(-9.5, 1.5, 0)
+
+[node name="Marker" type="MeshInstance3D" parent="Emitter"]
+mesh = SubResource("Marker")
+surface_material_override/0 = SubResource("Emitter")
+
+[node name="Label" type="Label3D" parent="Emitter"]
+position = Vector3(0, 0.9, 0)
+billboard = 1
+font_size = 48
+pixel_size = 0.013
+text = "Emitter"
+
+[node name="ListenerPositions" type="Node3D" parent="."]
+
+[node name="NearSource" type="Marker3D" parent="ListenerPositions"]
+position = Vector3(-6, 1.5, 0)
+
+[node name="Marker" type="MeshInstance3D" parent="ListenerPositions/NearSource"]
+mesh = SubResource("Marker")
+surface_material_override/0 = SubResource("Probe")
+
+[node name="Label" type="Label3D" parent="ListenerPositions/NearSource"]
+position = Vector3(0, 0.9, 0)
+billboard = 1
+font_size = 48
+pixel_size = 0.013
+text = "Near source"
+
+[node name="DoorThreshold" type="Marker3D" parent="ListenerPositions"]
+position = Vector3(1, 1.5, 0)
+
+[node name="Marker" type="MeshInstance3D" parent="ListenerPositions/DoorThreshold"]
+mesh = SubResource("Marker")
+surface_material_override/0 = SubResource("Probe")
+
+[node name="Label" type="Label3D" parent="ListenerPositions/DoorThreshold"]
+position = Vector3(0, 0.9, 0)
+billboard = 1
+font_size = 48
+pixel_size = 0.013
+text = "Door threshold"
+
+[node name="FarRoom" type="Marker3D" parent="ListenerPositions"]
+position = Vector3(18, 1.5, 0)
+
+[node name="Marker" type="MeshInstance3D" parent="ListenerPositions/FarRoom"]
+mesh = SubResource("Marker")
+surface_material_override/0 = SubResource("Probe")
+
+[node name="Label" type="Label3D" parent="ListenerPositions/FarRoom"]
+position = Vector3(0, 0.9, 0)
+billboard = 1
+font_size = 48
+pixel_size = 0.013
+text = "Far room"
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(3, 38, 23)
+rotation = Vector3(-1.05, 0, 0)
+projection = 1
+keep_aspect = 0
+size = 44.0
+current = true
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.95, -0.45, 0)
+light_energy = 1.25
+shadow_enabled = true
