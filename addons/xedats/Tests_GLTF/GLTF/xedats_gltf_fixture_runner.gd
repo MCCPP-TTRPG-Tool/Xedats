@@ -23,7 +23,8 @@ const PORTAL_STATE_STUB_SCRIPT: Script = preload("res://addons/xedats/Tests_GLTF
 # gain=1.0, density=0.5 -> center=0.75; variance=0.4, max_spread=0.25 -> half=0.1
 const EXPECTED_TEXTURE_VOL_MIN: float = 0.65
 const EXPECTED_TEXTURE_VOL_MAX: float = 0.85
-static var EXPECTED_RELATIVE_STREAM: String = XedatsGLTFConfig.project_root() + "/Sound/Test_/Other/open_gate_sfx.wav"
+static var FIXTURE_AUDIO_ROOT: String = XedatsGLTFConfig.fixtures_root().get_base_dir() + "/Audio"
+static var EXPECTED_RELATIVE_STREAM: String = FIXTURE_AUDIO_ROOT + "/open_gate_sfx.wav"
 const EXPECTED_RELATIVE_EVENT: String = "fixture_relative_uri_emitter"
 const EXPECTED_EVENT_NAME: String = "fixture_gate_event"
 const EXPECTED_NAME_FALLBACK_EVENT: String = "fixture_name_fallback_event"
@@ -39,9 +40,9 @@ const EXPECTED_OMI_PRECEDENCE_NODE: String = "FixtureOMIPrecedenceNode"
 const EXPECTED_OMI_PRECEDENCE_NODE_BUS: String = "FixtureOMIPrecedenceNodeBus"
 const EXPECTED_OMI_DEFAULT_BUS_NODE: String = "FixtureOMIDefaultBusNode"
 const EXPECTED_OMI_DEFAULT_BUS_NAME: String = "XedatsOMI_FixtureOMIDefaultBusNode"
-static var EXPECTED_CAP_PATH_0: String = XedatsGLTFConfig.project_root() + "/Sound/Test_/Other/door_unlock_sfx.wav"
-static var EXPECTED_CAP_PATH_1: String = XedatsGLTFConfig.project_root() + "/Sound/Test_/Other/open_gate_sfx.wav"
-static var EVENT_AUDIO_PATH: String = XedatsGLTFConfig.project_root() + "/Sound/Test_/Other/door_unlock_sfx.wav"
+static var EXPECTED_CAP_PATH_0: String = FIXTURE_AUDIO_ROOT + "/door_unlock_sfx.wav"
+static var EXPECTED_CAP_PATH_1: String = FIXTURE_AUDIO_ROOT + "/open_gate_sfx.wav"
+static var EVENT_AUDIO_PATH: String = FIXTURE_AUDIO_ROOT + "/door_unlock_sfx.wav"
 
 var _extension: GLTFDocumentExtensionXedatsAudio = null
 var _event_hits: Array[String] = []
@@ -160,8 +161,7 @@ func _run_fixture_suite() -> void:
 	_validate_omi_material_default_bus_fixture(xedats)
 	await get_tree().process_frame
 
-	_validate_xedats_unavailable_fallback_fixture()
-	await get_tree().process_frame
+	await _validate_xedats_unavailable_fallback_fixture()
 
 	_print_summary()
 
@@ -1735,6 +1735,8 @@ func _expect(condition: bool, message: String) -> void:
 
 func _print_summary() -> void:
 	_teardown_runner()
+	# Let the audio mixer release stopped fixture playbacks before quitting.
+	await get_tree().create_timer(0.1).timeout
 
 	if _failures.is_empty():
 		print("Xedats glTF Fixture: all fixture imports passed.")

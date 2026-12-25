@@ -1,0 +1,28 @@
+name: Headless Godot checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          asset=Godot_v4.7.2-stable_linux.x86_64
+          curl --fail --location --retry 3 --output "$asset.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$asset.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $asset.zip" | sha256sum --check
+          unzip -q "$asset.zip"
+          mv "$asset" godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Run headless checks from the checkout
+        run: python3 test-environment/run_headless.py

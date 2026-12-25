@@ -10,7 +10,7 @@
     "XEDATS_audio_emitter": {
       "sources": [
         {
-          "uri": "../../../../Sound/Test_/Other/door_unlock_sfx.wav"
+          "uri": "../Audio/door_unlock_sfx.wav"
         }
       ],
       "emitters": [

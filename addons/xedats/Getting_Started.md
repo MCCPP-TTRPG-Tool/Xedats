@@ -214,12 +214,17 @@ func _register_audio_events() -> void:
         return
 
     # 3D events (default) — play at world position
-    aes.register_event("door_open",  preload("res://Sound/door_open.ogg"),  0.8, 1.0, "SFX")
-    aes.register_event("door_close", preload("res://Sound/door_close.ogg"), 0.8, 1.0, "SFX")
+    aes.register_event("door_open", _event_audio(preload("res://Sound/door_open.ogg")), 0.8, 1.0, "SFX")
+    aes.register_event("door_close", _event_audio(preload("res://Sound/door_close.ogg")), 0.8, 1.0, "SFX")
 
     # 2D events (is_3d = false) — UI / non-positional
-    aes.register_event("ui_click",   preload("res://Sound/ui_click.ogg"),   0.5, 1.0, "SFX", false)
-    aes.register_event("ui_hover",   preload("res://Sound/ui_hover.ogg"),   0.3, 1.0, "SFX", false)
+    aes.register_event("ui_click", _event_audio(preload("res://Sound/ui_click.ogg")), 0.5, 1.0, "SFX", false)
+    aes.register_event("ui_hover", _event_audio(preload("res://Sound/ui_hover.ogg")), 0.3, 1.0, "SFX", false)
+
+func _event_audio(stream: AudioStream) -> AudioArrayContainer:
+    var container := AudioArrayContainer.new()
+    container.StreamContainer = [stream]
+    return container
 ```
 
 ### 6b. Triggering events

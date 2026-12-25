@@ -593,18 +593,22 @@ func setup_audio_events() -> void:
     )
 
     # Register 2D UI events (non-positional)
+    var click_audio := AudioArrayContainer.new()
+    click_audio.StreamContainer = [preload("res://audio/ui/click.ogg")]
     event_system.register_event(
         "ui_click",
-        preload("res://audio/ui/click.ogg"),
+        click_audio,
         0.5,
         1.0,
         "SFX",
         false  # is_3d = false → uses 2D player pool
     )
 
+    var hover_audio := AudioArrayContainer.new()
+    hover_audio.StreamContainer = [preload("res://audio/ui/hover.ogg")]
     event_system.register_event(
         "ui_hover",
-        preload("res://audio/ui/hover.ogg"),
+        hover_audio,
         0.3,
         1.0,
         "SFX",

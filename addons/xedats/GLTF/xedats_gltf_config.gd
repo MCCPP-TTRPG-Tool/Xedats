@@ -15,6 +15,7 @@ extends RefCounted
 ## │   └── Profiles/
 ## │       └── PrecomputedPropagation/
 ## └── Tests_GLTF/
+##     ├── GLTF/Audio/
 ##     └── GLTF/Fixtures/
 ## [/codeblock]
 ##
@@ -68,9 +69,5 @@ static func precomputed_propagation_root() -> String:
 
 
 ## Parent of [member XEDATS_ROOT].
-##
-## The fixture relative URIs climb four directories from
-## [code]Tests_GLTF/GLTF/Fixtures[/code] and land in this folder, so fixture
-## audio assets are expected under [code]<parent>/Sound/Test_/Other/[/code].
 static func project_root() -> String:
 	return XEDATS_ROOT.get_base_dir()

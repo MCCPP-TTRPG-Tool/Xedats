@@ -4,12 +4,10 @@ Open and run `res://addons/xedats/Tests_GLTF/GLTF/xedats_gltf_fixture_runner.tsc
 
 The runner's internal fixture/audio lookups are derived from `XedatsGLTFConfig`, so moving the Xedats addon normally only requires updating `res://addons/xedats/GLTF/xedats_gltf_config.gd` (or setting `XedatsGLTFConfig.XEDATS_ROOT` before use).
 
-The fixture suite expects two audio assets under `res://addons/Sound/Test_/Other/`:
-
-- `open_gate_sfx.wav`
-- `door_unlock_sfx.wav`
-
-The relative-URI and reflection-cap fixtures resolve to that folder because the fixture path is four directories below `res://addons/`.
+The three bundled WAVs in [Audio/](Audio/) are short, silent 16-bit PCM clips.
+The glTF files reference them as `../Audio/<name>.wav` so the suite exercises
+relative-URI resolution and can run from a fresh checkout. Run the headless
+editor import before starting the fixture scene.
 
 Runner lifecycle:
 - Registers `GLTFDocumentExtensionXedatsAudio` at runtime.
