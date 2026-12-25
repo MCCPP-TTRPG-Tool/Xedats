@@ -66,13 +66,29 @@ var format: int = 0
 var num_tracks: int = 0
 
 ## Ticks per quarter note, or -frames-per-second if the MSB is set.
-var division: int = 480
+var division: int = 480:
+	set(value):
+		division = value
+		_tempo_ticks.clear()
 
 ## Parsed track data. Each track contains its own [MidiEvent] timeline.
-var tracks: Array = []  # Array[MidiTrack]
+## Call [method rebuild_tempo_map] after editing tempo events in place.
+var tracks: Array = []:  # Array[MidiTrack]
+	set(value):
+		tracks = value
+		_tempo_ticks.clear()
 
 ## Total duration in ticks across all tracks.
 var duration_ticks: int = 0
+
+const DEFAULT_TEMPO: int = 500000
+const MICROSECONDS_PER_SECOND: float = 1000000.0
+# Allow for roundoff when a conversion lands on an integer tick.
+const TICK_ROUNDOFF: float = 0.0000001
+
+var _tempo_ticks: PackedInt64Array
+var _tempos: PackedInt32Array
+var _tempo_seconds: PackedFloat64Array
 
 
 func load_from_file(path: String) -> int:
@@ -113,46 +129,72 @@ func get_total_event_count() -> int:
 
 
 func get_tempo_at_tick(tick: int) -> int:
-	var tempo: int = 500000
-	if tracks.is_empty():
-		return tempo
-	var first_track: MidiTrack = tracks[0] as MidiTrack
-	for event_variant: Variant in first_track.events:
-		var event: MidiEvent = event_variant as MidiEvent
-		if event.absolute_time > tick:
-			break
-		if event.event_type == MidiEventType.TEMPO:
-			tempo = event.tempo
-	return tempo
+	if tick < 0:
+		return DEFAULT_TEMPO
+	var segment: int = _tempo_index_at_tick(tick)
+	return _tempos[segment]
 
 
 func ticks_to_seconds(ticks: int, override_bpm: float = -1.0) -> float:
-	var tempo: int = get_tempo_at_tick(ticks)
-	var usec_per_beat: float = float(tempo)
+	if division <= 0:
+		return 0.0
 	if override_bpm > 0.0:
-		usec_per_beat = 60000000.0 / override_bpm
-	var usec_per_tick: float = usec_per_beat / float(division)
-	return float(ticks) * usec_per_tick / 1000000.0
+		return float(ticks) * 60.0 / (override_bpm * float(division))
+	var segment: int = _tempo_index_at_tick(ticks)
+	return _tempo_seconds[segment] + float(ticks - _tempo_ticks[segment]) * _seconds_per_tick(_tempos[segment])
 
 
 func seconds_to_ticks(seconds: float, override_bpm: float = -1.0) -> int:
-	var tempo: int = 500000
-	if tracks.size() > 0:
-		var first_track: MidiTrack = tracks[0] as MidiTrack
-		if first_track.events.size() > 0:
-			for event_variant: Variant in first_track.events:
-				var event: MidiEvent = event_variant as MidiEvent
-				if event.event_type == MidiEventType.TEMPO:
-					tempo = event.tempo
-					break
-	var usec_per_beat: float = float(tempo)
+	if division <= 0:
+		return 0
 	if override_bpm > 0.0:
-		usec_per_beat = 60000000.0 / override_bpm
-	var usec_per_tick: float = usec_per_beat / float(division)
-	return int(seconds * 1000000.0 / usec_per_tick)
+		return int(seconds * override_bpm * float(division) / 60.0 + signf(seconds) * TICK_ROUNDOFF)
+	if _tempo_ticks.is_empty():
+		rebuild_tempo_map()
+	var segment: int = maxi(0, _tempo_seconds.bsearch(seconds, false) - 1)
+	var ticks: float = float(_tempo_ticks[segment]) + (seconds - _tempo_seconds[segment]) / _seconds_per_tick(_tempos[segment])
+	return int(ticks + signf(ticks) * TICK_ROUNDOFF)
+
+
+## Rebuilds the cumulative tempo map after in-place changes to a track.
+func rebuild_tempo_map() -> void:
+	var tempo_by_tick: Dictionary[int, int] = {0: DEFAULT_TEMPO}
+	if not tracks.is_empty():
+		# In format 1, track zero is the tempo track. In format 0 it is the only track.
+		var first_track: MidiTrack = tracks[0] as MidiTrack
+		for event: MidiEvent in first_track.events:
+			if event.event_type == MidiEventType.TEMPO and event.tempo > 0:
+				tempo_by_tick[event.absolute_time] = event.tempo
+
+	var ticks: Array = tempo_by_tick.keys()
+	ticks.sort()
+	_tempo_ticks.clear()
+	_tempos.clear()
+	_tempo_seconds.clear()
+	var previous_tick: int = 0
+	var tempo: int = DEFAULT_TEMPO
+	var seconds: float = 0.0
+	for tick: int in ticks:
+		seconds += float(tick - previous_tick) * _seconds_per_tick(tempo)
+		tempo = tempo_by_tick[tick]
+		_tempo_ticks.append(tick)
+		_tempos.append(tempo)
+		_tempo_seconds.append(seconds)
+		previous_tick = tick
+
+
+func _tempo_index_at_tick(tick: int) -> int:
+	if _tempo_ticks.is_empty():
+		rebuild_tempo_map()
+	return maxi(0, _tempo_ticks.bsearch(tick, false) - 1)
+
+
+func _seconds_per_tick(tempo: int) -> float:
+	return float(tempo) / (float(maxi(division, 1)) * MICROSECONDS_PER_SECOND)
 
 
 func _parse_file(file: FileAccess) -> int:
+	file.big_endian = true
 	tracks.clear()
 	format = 0
 	num_tracks = 0

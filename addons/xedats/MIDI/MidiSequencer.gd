@@ -23,7 +23,13 @@ extends Node
 @export var note_map: MidiNoteMap
 
 ## Playback tempo override in BPM. Set to 0 to use the sequence's embedded tempo.
-@export var tempo_override: float = 0.0
+@export var tempo_override: float = 0.0:
+	set(value):
+		if value == tempo_override:
+			return
+		tempo_override = value
+		if sequence != null:
+			_playhead_seconds = sequence.ticks_to_seconds(_current_tick, tempo_override)
 
 ## Whether playback loops after reaching the end.
 @export var loop: bool = false
@@ -59,10 +65,18 @@ var is_playing: bool = false
 var is_paused: bool = false
 
 ## Current playback position in ticks.
-var current_tick: int = 0
+var current_tick: int:
+	get:
+		return _current_tick
+	set(value):
+		_current_tick = value
+		if sequence != null:
+			_playhead_seconds = sequence.ticks_to_seconds(value, tempo_override)
 
-## Track-specific current tick positions. Key = track index, Value = tick position.
-var _track_ticks: Dictionary = {}
+# Clock time stays fractional even when no MIDI tick elapses during a frame.
+var _playhead_seconds: float = 0.0
+var _current_tick: int = 0
+const END_ROUNDOFF_SECONDS: float = 0.000000001
 
 ## Track-specific event indices. Key = track index, Value = current event index.
 var _track_event_indices: Dictionary = {}
@@ -110,27 +124,24 @@ func _process(delta: float) -> void:
 		stop()
 		return
 
-	var tempo: int = _get_current_tempo()
-	var usec_per_beat: float = float(tempo)
-	var usec_per_tick: float = usec_per_beat / float(sequence.division)
-	var seconds_per_tick: float = usec_per_tick / 1000000.0
-
-	if seconds_per_tick <= 0.0:
-		return
-
-	var delta_ticks: float = delta / seconds_per_tick
-	current_tick += int(delta_ticks)
-
-	if current_tick >= sequence.duration_ticks:
-		if loop:
-			current_tick = current_tick % sequence.duration_ticks
-			_reset_track_positions()
-		else:
+	var duration: float = get_duration_seconds()
+	var target: float = _playhead_seconds + delta
+	var end_roundoff: float = minf(END_ROUNDOFF_SECONDS, duration * 0.5)
+	if target + end_roundoff >= duration:
+		_advance_to_time(duration)
+		if not is_playing:
+			return
+		if not loop or duration <= 0.0:
 			stop()
 			playback_finished.emit()
 			return
-
-	_process_events_up_to(current_tick)
+		_release_active_notes()
+		_reset_track_positions()
+		# Resume inside the current loop even if the frame spans several cycles.
+		target = fposmod(maxf(0.0, target - duration), duration)
+		if duration - target <= end_roundoff:
+			target = 0.0
+	_advance_to_time(target)
 
 
 func play() -> void:
@@ -138,17 +149,9 @@ func play() -> void:
 		push_warning("MidiSequencer: No sequence assigned.")
 		return
 
+	_release_active_notes()
 	current_tick = 0
-	_track_ticks.clear()
-	_track_event_indices.clear()
-	_channel_programs.clear()
-	_active_notes.clear()
-	_sustain_active = false
-	_sustained_notes.clear()
-
-	for i: int in range(sequence.tracks.size()):
-		_track_ticks[i] = 0
-		_track_event_indices[i] = 0
+	_reset_track_positions()
 
 	is_playing = true
 	is_paused = false
@@ -175,31 +178,33 @@ func resume() -> void:
 
 
 func seek_to_tick(tick: int) -> void:
-	_release_active_notes()
-	current_tick = clampi(tick, 0, sequence.duration_ticks)
-	_reset_track_positions()
-	_sustain_active = false
-	_sustained_notes.clear()
-	_process_events_up_to(current_tick)
+	if sequence != null:
+		var clamped_tick: int = clampi(tick, 0, sequence.duration_ticks)
+		seek_to_seconds(sequence.ticks_to_seconds(clamped_tick, tempo_override))
 
 
 func seek_to_seconds(seconds: float) -> void:
-	var tick: int = sequence.seconds_to_ticks(seconds, tempo_override)
-	seek_to_tick(tick)
+	if sequence == null:
+		return
+	_release_active_notes()
+	_reset_track_positions()
+	_advance_to_time(clampf(seconds, 0.0, get_duration_seconds()))
 
 
 func get_current_time_seconds() -> float:
-	return sequence.ticks_to_seconds(current_tick, tempo_override)
+	return _playhead_seconds
 
 
 func get_duration_seconds() -> float:
+	if sequence == null:
+		return 0.0
 	return sequence.ticks_to_seconds(sequence.duration_ticks, tempo_override)
 
 
-func _get_current_tempo() -> int:
-	if tempo_override > 0.0:
-		return int(60000000.0 / tempo_override)
-	return sequence.get_tempo_at_tick(current_tick)
+func _advance_to_time(seconds: float) -> void:
+	_playhead_seconds = seconds
+	_current_tick = clampi(sequence.seconds_to_ticks(seconds, tempo_override), 0, sequence.duration_ticks)
+	_process_events_up_to(_current_tick)
 
 
 func _process_events_up_to(target_tick: int) -> void:
@@ -300,7 +305,7 @@ func _dispatch_note_on(event: MidiSequence.MidiEvent, note_key: int) -> void:
 
 		var note_info: Dictionary = {
 			"player": player,
-			"start_tick": current_tick,
+			"start_tick": event.absolute_time,
 			"velocity": event.velocity,
 			"channel": event.channel,
 		}
@@ -311,13 +316,13 @@ func _dispatch_note_on(event: MidiSequence.MidiEvent, note_key: int) -> void:
 func _dispatch_note_off(event: MidiSequence.MidiEvent, note_key: int) -> void:
 	if _sustain_active:
 		_sustained_notes[note_key] = {
-			"off_tick": current_tick,
+			"off_tick": event.absolute_time,
 			"off_velocity": event.velocity,
 			"channel": event.channel,
 		}
 		return
 
-	_release_note(note_key, event.velocity, current_tick)
+	_release_note(note_key, event.velocity, event.absolute_time)
 
 
 func _release_note(note_key: int, off_velocity: int, off_tick: int) -> void:
@@ -327,7 +332,9 @@ func _release_note(note_key: int, off_velocity: int, off_tick: int) -> void:
 	var note_info: Dictionary = _active_notes[note_key] as Dictionary
 	var start_tick: int = int(note_info.get("start_tick", 0))
 	var duration_ticks: int = maxi(0, off_tick - start_tick)
-	var duration_seconds: float = sequence.ticks_to_seconds(duration_ticks, tempo_override)
+	var start_seconds: float = sequence.ticks_to_seconds(start_tick, tempo_override)
+	var end_seconds: float = sequence.ticks_to_seconds(start_tick + duration_ticks, tempo_override)
+	var duration_seconds: float = end_seconds - start_seconds
 
 	var note_val: int = note_key & 0xFF
 	var chan: int = int(note_info.get("channel", 0))
@@ -359,8 +366,7 @@ func get_note_duration(note: int, channel: int) -> float:
 	if _active_notes.has(note_key):
 		var note_info: Dictionary = _active_notes[note_key] as Dictionary
 		var start_tick: int = int(note_info.get("start_tick", current_tick))
-		var duration_ticks: int = maxi(0, current_tick - start_tick)
-		return sequence.ticks_to_seconds(duration_ticks, tempo_override)
+		return maxf(0.0, _playhead_seconds - sequence.ticks_to_seconds(start_tick, tempo_override))
 	return 0.0
 
 
@@ -369,9 +375,8 @@ func _note_to_frequency(note: int) -> float:
 
 
 func _reset_track_positions() -> void:
-	for i: int in range(sequence.tracks.size()):
-		_track_ticks[i] = 0
-		_track_event_indices[i] = 0
+	_track_event_indices.clear()
+	_channel_programs.clear()
 
 
 func _release_active_notes() -> void:

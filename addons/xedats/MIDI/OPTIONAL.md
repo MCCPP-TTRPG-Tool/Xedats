@@ -23,6 +23,19 @@ loaded when `MIDI/` is absent. For a fully clean removal, also delete
 `editor/midi_note_map_inspector_plugin.gd`,
 `editor/midi_note_map_visual_editor.gd`, and `editor/midi_device_panel.gd`.
 
+## Verify MIDI timing
+
+In a Godot project containing the addon, run:
+
+```sh
+godot --headless --editor --path <project> --import
+godot --headless --path <project> --script res://addons/xedats/MIDI/Tests/test_midi_timing.gd
+```
+
+The test parses a small Standard MIDI File with a tempo change, checks duration
+and seeking against known times, and drives the sequencer with simulated frame
+rates. It uses a silent sample and needs no soundfont or MIDI device.
+
 ## Safety
 
 Use `XedatsModuleLoader.is_midi_available()` before accessing any MIDI class at
